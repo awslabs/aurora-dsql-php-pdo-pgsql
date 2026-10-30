@@ -99,6 +99,8 @@ $pdo = AuroraDsql::connect($config, pdoAttributes: [
 
 > **Note on connection lifetime:** Aurora DSQL enforces a 60-minute maximum connection lifetime. For long-lived processes (CLI workers, daemons, queue consumers), you must reconnect before the limit is reached. A safe pattern is to recreate the PDO instance every 55 minutes or catch the resulting `PDOException` and reconnect.
 
+> **Note on prepared statements:** The connector sets `Pdo\Pgsql::ATTR_DISABLE_PREPARES` (`PDO::PGSQL_ATTR_DISABLE_PREPARES` before PHP 8.4) to `true` unless you pass it in `pdoAttributes`. Parameters are still bound on the server, but `prepare()` and `query()` use an unnamed statement that the server doesn't keep, so each `execute()` parses the statement again. With named statements, PDO_PGSQL on PHP 8.2 and 8.3, or on PHP 8.4+ built against libpq older than 17, frees each one with a `DEALLOCATE` statement when its `PDOStatement` is destroyed, and Aurora DSQL rejects that `DEALLOCATE`. Inside a transaction, the rejection aborts the transaction without an exception, and `commit()` returns `true` while the server rolls the transaction back. Only set the attribute to `false` on PHP 8.4 or later built against libpq 17 or later.
+
 ## Host Configuration
 
 The connector supports two host formats:
@@ -237,6 +239,7 @@ $config = new DsqlConfig(
 ```bash
 cd example && composer install && cd ..
 export CLUSTER_ENDPOINT=your-cluster.dsql.us-east-1.on.aws
+export CLUSTER_USER=admin
 php example/src/example_preferred.php
 ```
 
@@ -244,8 +247,8 @@ php example/src/example_preferred.php
 
 - [Aurora DSQL User Guide](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/what-is-aurora-dsql.html)
 - [Aurora DSQL PostgreSQL Compatibility](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-postgresql-compatibility.html)
-- [Aurora DSQL Unsupported Features](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-postgresql-compatibility-unsupported.html)
-- [Optimistic Concurrency Control in Aurora DSQL](https://aws.amazon.com/blogs/database/introducing-optimistic-concurrency-control-in-amazon-aurora-dsql/)
+- [Migrating from PostgreSQL to Aurora DSQL](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-postgresql-compatibility-migration-guide.html)
+- [Concurrency Control in Aurora DSQL](https://aws.amazon.com/blogs/database/concurrency-control-in-amazon-aurora-dsql/)
 - [PHP PDO Documentation](https://www.php.net/manual/en/book.pdo.php)
 - [AWS SDK for PHP](https://docs.aws.amazon.com/sdk-for-php/v3/developer-guide/welcome.html)
 
